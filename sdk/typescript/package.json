@@ -1,0 +1,8 @@
+{
+  "name": "@agent-telemetry/sdk",
+  "version": "1.1.0",
+  "type": "module",
+  "exports": {".": {"types": "./index.d.mts", "import": "./index.mjs"}},
+  "files": ["index.mjs", "index.d.mts", "registry.mjs", "registry.d.mts", "traceparent.mjs"],
+  "engines": {"node": ">=20"}
+}

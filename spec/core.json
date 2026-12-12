@@ -1,0 +1,95 @@
+{
+  "session.started": {
+    "required": {},
+    "optional": {
+      "host": "token"
+    }
+  },
+  "run.started": {
+    "required": {},
+    "optional": {
+      "model": "token"
+    }
+  },
+  "run.finished": {
+    "required": {
+      "status": "token",
+      "duration_ms": "count"
+    },
+    "optional": {}
+  },
+  "turn.finished": {
+    "required": {
+      "turn": "count"
+    },
+    "optional": {
+      "duration_ms": "count"
+    }
+  },
+  "tool.executed": {
+    "required": {
+      "tool": "token",
+      "ok": "bool",
+      "duration_ms": "count"
+    },
+    "optional": {
+      "call_id": "token"
+    }
+  },
+  "model.request": {
+    "required": {
+      "model": "token"
+    },
+    "optional": {
+      "input_tokens": "count",
+      "output_tokens": "count",
+      "cache_read": "count",
+      "cache_write": "count",
+      "ok": "bool",
+      "duration_ms": "count"
+    }
+  },
+  "agent.delegated": {
+    "required": {
+      "children": "count"
+    },
+    "optional": {}
+  },
+  "message.delivered": {
+    "required": {
+      "state": "token"
+    },
+    "optional": {
+      "message_id": "token"
+    }
+  },
+  "context.compressed": {
+    "required": {
+      "input_tokens": "count",
+      "output_tokens": "count"
+    },
+    "optional": {
+      "duration_ms": "count",
+      "generation": "count"
+    }
+  },
+  "task.receipt": {
+    "required": { "receipt_id": "token" },
+    "optional": {}
+  },
+  "feedback.observed": {
+    "required": { "kind": "token", "rule": "token", "phase": "token" },
+    "optional": {}
+  },
+  "feedback.recorded": {
+    "required": {
+      "rating": "token"
+    },
+    "optional": {
+      "task_id": "token",
+      "receipt_id": "token",
+      "rule": "token",
+      "phase": "token"
+    }
+  }
+}

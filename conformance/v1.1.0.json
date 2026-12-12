@@ -1,0 +1,295 @@
+{
+  "agent.delegated": {
+    "optional": {},
+    "required": {
+      "children": "count"
+    }
+  },
+  "context.compressed": {
+    "optional": {
+      "duration_ms": "count",
+      "generation": "count"
+    },
+    "required": {
+      "input_tokens": "count",
+      "output_tokens": "count"
+    }
+  },
+  "feedback.observed": {
+    "optional": {},
+    "required": {
+      "kind": "token",
+      "phase": "token",
+      "rule": "token"
+    }
+  },
+  "feedback.recorded": {
+    "optional": {
+      "phase": "token",
+      "receipt_id": "token",
+      "rule": "token",
+      "task_id": "token"
+    },
+    "required": {
+      "rating": "token"
+    }
+  },
+  "foldport.offers_issued": {
+    "optional": {
+      "request_id": "token"
+    },
+    "required": {
+      "offers": "count"
+    }
+  },
+  "foldport.provider_call": {
+    "optional": {
+      "duration_ms": "count",
+      "model": "token",
+      "provider": "token",
+      "request_id": "token"
+    },
+    "required": {
+      "operation": "token",
+      "result": "token"
+    }
+  },
+  "foldport.started": {
+    "optional": {},
+    "required": {}
+  },
+  "foldport.summary_applied": {
+    "optional": {
+      "reason": "token",
+      "request_id": "token"
+    },
+    "required": {
+      "folds": "count"
+    }
+  },
+  "intercom.ask": {
+    "optional": {
+      "adapter_kind": "token",
+      "message_id": "token"
+    },
+    "required": {
+      "state": "token"
+    }
+  },
+  "intercom.delivery": {
+    "optional": {
+      "adapter_kind": "token",
+      "delivery_id": "token",
+      "message_id": "token"
+    },
+    "required": {
+      "state": "token"
+    }
+  },
+  "intercom.group": {
+    "optional": {
+      "adapter_kind": "token"
+    },
+    "required": {
+      "state": "token"
+    }
+  },
+  "intercom.message": {
+    "optional": {
+      "adapter_kind": "token",
+      "message_id": "token"
+    },
+    "required": {
+      "state": "token"
+    }
+  },
+  "intercom.session": {
+    "optional": {
+      "adapter_kind": "token"
+    },
+    "required": {
+      "state": "token"
+    }
+  },
+  "jev.call": {
+    "optional": {
+      "assistant_messages": "count",
+      "available_tools": "count",
+      "candidates": "count",
+      "files": "count",
+      "questions": "count",
+      "search_ms": "count",
+      "state_bytes": "count",
+      "strategy": "token",
+      "tokens": "count",
+      "tracked": "bool"
+    },
+    "required": {
+      "duration_ms": "count",
+      "ok": "bool",
+      "operation": "token"
+    }
+  },
+  "jev.rating": {
+    "optional": {},
+    "required": {
+      "rating": "token"
+    }
+  },
+  "jev.task": {
+    "optional": {
+      "adaptive": "bool",
+      "cache_read": "count",
+      "cache_write": "count",
+      "delegate_outcome": "token",
+      "delegate_tokens": "count",
+      "input_tokens": "count",
+      "jev_tokens": "count",
+      "kind": "token",
+      "mode": "token",
+      "model_calls": "count",
+      "output_tokens": "count",
+      "path": "token",
+      "prefetch_outcome": "token",
+      "route_outcome": "token",
+      "stop": "token",
+      "tool_errors": "count",
+      "tools": "count"
+    },
+    "required": {
+      "duration_ms": "count"
+    }
+  },
+  "kata.issue.assigned": {
+    "optional": {},
+    "required": {
+      "issue_uid": "token"
+    }
+  },
+  "kata.issue.closed": {
+    "optional": {
+      "reason": "token",
+      "receipt_id": "token"
+    },
+    "required": {
+      "commit_count": "count",
+      "evidence_count": "count",
+      "issue_uid": "token",
+      "test_count": "count"
+    }
+  },
+  "kata.issue.commented": {
+    "optional": {},
+    "required": {
+      "issue_uid": "token"
+    }
+  },
+  "kata.issue.created": {
+    "optional": {},
+    "required": {
+      "issue_uid": "token"
+    }
+  },
+  "kata.issue.metadata_updated": {
+    "optional": {},
+    "required": {
+      "issue_uid": "token"
+    }
+  },
+  "kata.issue.reopened": {
+    "optional": {},
+    "required": {
+      "issue_uid": "token"
+    }
+  },
+  "kata.issue.updated": {
+    "optional": {},
+    "required": {
+      "issue_uid": "token"
+    }
+  },
+  "magpie.usage": {
+    "optional": {
+      "agent": "token",
+      "cache_read": "count",
+      "cache_write": "count",
+      "input_tokens": "count",
+      "model": "token",
+      "output_tokens": "count",
+      "plain_bytes": "count",
+      "provider": "token",
+      "purpose": "token",
+      "requested_model": "token",
+      "status": "count",
+      "up_bytes": "count",
+      "ws": "bool"
+    },
+    "required": {
+      "channel": "token"
+    }
+  },
+  "message.delivered": {
+    "optional": {
+      "message_id": "token"
+    },
+    "required": {
+      "state": "token"
+    }
+  },
+  "model.request": {
+    "optional": {
+      "cache_read": "count",
+      "cache_write": "count",
+      "duration_ms": "count",
+      "input_tokens": "count",
+      "ok": "bool",
+      "output_tokens": "count"
+    },
+    "required": {
+      "model": "token"
+    }
+  },
+  "run.finished": {
+    "optional": {},
+    "required": {
+      "duration_ms": "count",
+      "status": "token"
+    }
+  },
+  "run.started": {
+    "optional": {
+      "model": "token"
+    },
+    "required": {}
+  },
+  "session.started": {
+    "optional": {
+      "host": "token"
+    },
+    "required": {}
+  },
+  "task.receipt": {
+    "optional": {},
+    "required": {
+      "receipt_id": "token"
+    }
+  },
+  "tool.executed": {
+    "optional": {
+      "call_id": "token"
+    },
+    "required": {
+      "duration_ms": "count",
+      "ok": "bool",
+      "tool": "token"
+    }
+  },
+  "turn.finished": {
+    "optional": {
+      "duration_ms": "count"
+    },
+    "required": {
+      "turn": "count"
+    }
+  }
+}

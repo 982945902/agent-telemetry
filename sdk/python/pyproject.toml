@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-telemetry"
+version = "1.1.0"
+description = "Local OTLP log client for Agent Telemetry"
+requires-python = ">=3.10"
+
+[tool.setuptools]
+packages = ["agent_telemetry"]

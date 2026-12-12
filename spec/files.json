@@ -1,0 +1,48 @@
+{
+  "jev.task": {
+    "required": {"duration_ms": "count"},
+    "optional": {
+      "mode": "token", "kind": "token", "path": "token", "adaptive": "bool", "stop": "token",
+      "route_outcome": "token", "prefetch_outcome": "token", "delegate_outcome": "token",
+      "model_calls": "count", "tools": "count", "tool_errors": "count",
+      "input_tokens": "count", "output_tokens": "count", "cache_read": "count", "cache_write": "count",
+      "jev_tokens": "count", "delegate_tokens": "count"
+    }
+  },
+  "jev.rating": {
+    "required": {"rating": "token"},
+    "optional": {}
+  },
+  "jev.call": {
+    "required": {"operation": "token", "duration_ms": "count", "ok": "bool"},
+    "optional": {
+      "tokens": "count", "questions": "count", "files": "count", "candidates": "count",
+      "search_ms": "count", "state_bytes": "count", "available_tools": "count", "strategy": "token",
+      "tracked": "bool", "assistant_messages": "count"
+    }
+  },
+  "foldport.started": {
+    "required": {},
+    "optional": {}
+  },
+  "foldport.offers_issued": {
+    "required": {"offers": "count"},
+    "optional": {"request_id": "token"}
+  },
+  "foldport.summary_applied": {
+    "required": {"folds": "count"},
+    "optional": {"request_id": "token", "reason": "token"}
+  },
+  "foldport.provider_call": {
+    "required": {"operation": "token", "result": "token"},
+    "optional": {"request_id": "token", "provider": "token", "model": "token", "duration_ms": "count"}
+  },
+  "magpie.usage": {
+    "required": {"channel": "token"},
+    "optional": {
+      "agent": "token", "provider": "token", "model": "token", "requested_model": "token", "purpose": "token",
+      "input_tokens": "count", "output_tokens": "count", "cache_read": "count", "cache_write": "count",
+      "up_bytes": "count", "plain_bytes": "count", "ws": "bool", "status": "count"
+    }
+  }
+}

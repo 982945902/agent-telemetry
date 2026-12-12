@@ -1,0 +1,50 @@
+{
+  "intercom.session": {
+    "required": {"state": "token"},
+    "optional": {"adapter_kind": "token"}
+  },
+  "intercom.group": {
+    "required": {"state": "token"},
+    "optional": {"adapter_kind": "token"}
+  },
+  "intercom.message": {
+    "required": {"state": "token"},
+    "optional": {"adapter_kind": "token", "message_id": "token"}
+  },
+  "intercom.delivery": {
+    "required": {"state": "token"},
+    "optional": {"adapter_kind": "token", "message_id": "token", "delivery_id": "token"}
+  },
+  "intercom.ask": {
+    "required": {"state": "token"},
+    "optional": {"adapter_kind": "token", "message_id": "token"}
+  },
+  "kata.issue.created": {
+    "required": {"issue_uid": "token"},
+    "optional": {}
+  },
+  "kata.issue.assigned": {
+    "required": {"issue_uid": "token"},
+    "optional": {}
+  },
+  "kata.issue.updated": {
+    "required": {"issue_uid": "token"},
+    "optional": {}
+  },
+  "kata.issue.metadata_updated": {
+    "required": {"issue_uid": "token"},
+    "optional": {}
+  },
+  "kata.issue.commented": {
+    "required": {"issue_uid": "token"},
+    "optional": {}
+  },
+  "kata.issue.reopened": {
+    "required": {"issue_uid": "token"},
+    "optional": {}
+  },
+  "kata.issue.closed": {
+    "required": {"issue_uid": "token", "evidence_count": "count", "test_count": "count", "commit_count": "count"},
+    "optional": {"reason": "token", "receipt_id": "token"}
+  }
+}
