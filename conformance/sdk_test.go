@@ -1,13 +1,17 @@
 package conformance
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -98,5 +102,93 @@ assert client.close() and client.sent==2 and client.dropped==0`},
 		if s.Accepted != 1 || s.Duplicates != 1 {
 			t.Fatal(s)
 		}
+	}
+}
+
+func TestTypeScriptSDKCollectorRetry(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	db, err := store.Open(filepath.Join(t.TempDir(), "journal.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	h := collector.Handler(db)
+	var calls atomic.Int32
+	failed := make(chan struct{}, 3)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.Method == http.MethodPost && calls.Add(1) != 2 {
+			// Simulate a collector stalled before its write. Read the complete
+			// batch and wait for the SDK's real transport timeout and disconnect.
+			body, err := io.ReadAll(req.Body)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			select {
+			case <-req.Context().Done():
+			case <-ctx.Done():
+				t.Error("client did not cancel the stalled request")
+				return
+			}
+			req.Body = io.NopCloser(bytes.NewReader(body))
+			defer func() { failed <- struct{}{} }()
+		}
+		h.ServeHTTP(w, req)
+	}))
+	defer server.Close()
+	cmd := exec.CommandContext(ctx, "node", "--input-type=module", "-e", `
+import { createTelemetry } from './sdk/typescript/index.mjs'
+import assert from 'node:assert/strict'
+const client = createTelemetry({component:'typescript',timeoutMs:500})
+assert(client.event('run.started', {}, {eventId:'recovered'}))
+await client.flush()
+assert.equal(client.dropped,0)
+assert(client.event('run.started', {}, {eventId:'missing'}))
+await client.close()
+assert.equal(client.dropped,1)`)
+	cmd.Dir = ".."
+	cmd.Env = append(os.Environ(), "AGENT_TELEMETRY_ENDPOINT="+server.URL+"/v1/logs")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("TypeScript retry: %v %s", err, out)
+	}
+	if calls.Load() != 4 {
+		t.Fatalf("got %d attempts, want 4", calls.Load())
+	}
+	for range 3 {
+		select {
+		case <-failed:
+		case <-ctx.Done():
+			t.Fatal("stalled requests did not finish")
+		}
+	}
+	resp, err := http.Get(server.URL + "/health")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var status struct {
+		Counters map[string]uint64 `json:"since_start"`
+		Reasons  map[string]uint64 `json:"write_failure_reasons"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&status); err != nil || status.Counters["write_failures"] != 0 || len(status.Reasons) != 0 {
+		t.Fatal(status, err)
+	}
+	page, err := db.Page(ctx, store.Filter{Source: "typescript", Limit: 10})
+	if err != nil || len(page.Items) != 2 {
+		t.Fatal(page, err)
+	}
+	// Even when the client exhausts both attempts, a decoded batch can
+	// still have committed. Verify both IDs and deduplication in the journal.
+	seen := map[string]int{}
+	for _, item := range page.Items {
+		var event wire.Event
+		if err := json.Unmarshal(item.Event, &event); err != nil {
+			t.Fatal(err)
+		}
+		seen[event.ID]++
+	}
+	if seen["recovered"] != 1 || seen["missing"] != 1 {
+		t.Fatal(seen)
 	}
 }

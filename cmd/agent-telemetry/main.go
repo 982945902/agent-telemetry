@@ -41,7 +41,9 @@ Use backfill --source foldport --file /path/to/foldport-launch.log after a parse
 The collector binds to 127.0.0.1 only. POST OTLP/HTTP JSON to /v1/logs.
 GET /v1/schema lists the allowed fields. GET /v1/events pages by after and through.
 Source counters are cumulative. A gap marks a reset or rotation. Historical
-rejections remain counted after repair. Counts under since_start reset on restart.`
+rejections remain counted after repair. Counts under since_start and
+write_failure_reasons reset on restart. Each failed write logs its reason and
+SHA-256 hashes of source + NUL + event ID to stderr for replay reconciliation.`
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

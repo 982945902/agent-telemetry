@@ -2,13 +2,25 @@
 package collector
 
 import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"log"
+	"maps"
 	"mime"
 	"net"
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
+	"sync"
 	"sync/atomic"
+	"time"
+
+	"github.com/mattn/go-sqlite3"
 
 	"agent-telemetry/internal/store"
 	"agent-telemetry/internal/wire"
@@ -19,13 +31,15 @@ const Version = "1.1.0"
 const maxBody = 2 << 20
 
 type receiver struct {
-	db                                *store.Store
-	pending                           chan struct{}
-	rejected, ignored, failures, busy atomic.Uint64
+	db                      *store.Store
+	pending                 chan struct{}
+	rejected, ignored, busy atomic.Uint64
+	failureMu               sync.Mutex
+	failureReasons          map[string]uint64
 }
 
 func Handler(db *store.Store) http.Handler {
-	r := &receiver{db: db, pending: make(chan struct{}, 8)}
+	r := &receiver{db: db, pending: make(chan struct{}, 8), failureReasons: make(map[string]uint64)}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/logs", r.logs)
 	mux.HandleFunc("GET /health", r.health)
@@ -52,6 +66,52 @@ func respond(w http.ResponseWriter, code int, body any) {
 func unavailable(w http.ResponseWriter) {
 	respond(w, 503, map[string]string{"error": "store unavailable"})
 }
+// A canceled request can roll back its transaction before Commit observes the
+// cancellation, in which case database/sql returns ErrTxDone.
+func failureReason(ctx context.Context, err error) (string, int) {
+	if errors.Is(err, sql.ErrTxDone) && ctx.Err() != nil {
+		err = ctx.Err()
+	}
+	switch {
+	case errors.Is(err, context.Canceled):
+		return "context_canceled", 0
+	case errors.Is(err, context.DeadlineExceeded):
+		return "context_deadline_exceeded", 0
+	}
+	var sqliteErr sqlite3.Error
+	if errors.As(err, &sqliteErr) {
+		return "sqlite_" + strconv.Itoa(int(sqliteErr.Code)), int(sqliteErr.ExtendedCode)
+	}
+	return "other", 0
+}
+
+func (r *receiver) recordFailure(ctx context.Context, err error, events []wire.Event) {
+	reason, extendedCode := failureReason(ctx, err)
+	r.failureMu.Lock()
+	r.failureReasons[reason]++
+	r.failureMu.Unlock()
+	// The journal deduplicates by (source, event ID). Record the same identity
+	// as SHA-256(source + NUL + ID) so failed records can be reconciled against
+	// later replay, including retries of already committed IDs, without logging IDs
+	// or arbitrary producer data. A failed attempt alone does not prove loss.
+	keys := make([]string, len(events))
+	for i, event := range events {
+		key := sha256.Sum256([]byte(event.Source + "\x00" + event.ID))
+		keys[i] = hex.EncodeToString(key[:])
+	}
+	log.Printf("collector write failure reason=%s sqlite_extended_code=%d error_type=%T events=%d event_keys=%s", reason, extendedCode, err, len(events), strings.Join(keys, ","))
+}
+
+func (r *receiver) failureCounts() (uint64, map[string]uint64) {
+	r.failureMu.Lock()
+	defer r.failureMu.Unlock()
+	var total uint64
+	for _, count := range r.failureReasons {
+		total += count
+	}
+	return total, maps.Clone(r.failureReasons)
+}
+
 func (r *receiver) logs(w http.ResponseWriter, req *http.Request) {
 	select {
 	case r.pending <- struct{}{}:
@@ -78,8 +138,13 @@ func (r *receiver) logs(w http.ResponseWriter, req *http.Request) {
 		respond(w, 400, map[string]any{"code": 3, "message": "invalid Agent Telemetry batch"})
 		return
 	}
-	if err = r.db.Commit(req.Context(), events, nil); err != nil {
-		r.failures.Add(1)
+	// Once decoded, a complete batch can outlive the SDK's short HTTP
+	// timeout. Retries use the same (source, event_id) unique key. Keep the
+	// admission slot until commit and bound the wait to SQLite's busy timeout.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(req.Context()), 3*time.Second)
+	defer cancel()
+	if err = r.db.Commit(ctx, events, nil); err != nil {
+		r.recordFailure(ctx, err, events)
 		unavailable(w)
 		return
 	}
@@ -98,8 +163,10 @@ func (r *receiver) health(w http.ResponseWriter, req *http.Request) {
 		unavailable(w)
 		return
 	}
+	failures, reasons := r.failureCounts()
 	respond(w, 200, map[string]any{"collector": Version, "schema": spec.Version, "through": seq, "sources": list,
-		"since_start": map[string]uint64{"rejected_batches": r.rejected.Load(), "ignored_fields": r.ignored.Load(), "write_failures": r.failures.Load(), "busy": r.busy.Load()}})
+		"since_start":           map[string]uint64{"rejected_batches": r.rejected.Load(), "ignored_fields": r.ignored.Load(), "write_failures": failures, "busy": r.busy.Load()},
+		"write_failure_reasons": reasons})
 }
 func filter(q url.Values) (store.Filter, bool) {
 	f := store.Filter{Limit: 100}
