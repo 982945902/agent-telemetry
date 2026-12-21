@@ -18,7 +18,6 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"github.com/mattn/go-sqlite3"
 
@@ -36,10 +35,15 @@ type receiver struct {
 	rejected, ignored, busy atomic.Uint64
 	failureMu               sync.Mutex
 	failureReasons          map[string]uint64
+	retry                   *retryQueue
 }
 
 func Handler(db *store.Store) http.Handler {
-	r := &receiver{db: db, pending: make(chan struct{}, 8), failureReasons: make(map[string]uint64)}
+	return handler(db, nil)
+}
+
+func handler(db *store.Store, retry *retryQueue) http.Handler {
+	r := &receiver{db: db, pending: make(chan struct{}, 8), failureReasons: make(map[string]uint64), retry: retry}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/logs", r.logs)
 	mux.HandleFunc("GET /health", r.health)
@@ -141,12 +145,19 @@ func (r *receiver) logs(w http.ResponseWriter, req *http.Request) {
 	// Once decoded, a complete batch can outlive the SDK's short HTTP
 	// timeout. Retries use the same (source, event_id) unique key. Keep the
 	// admission slot until commit and bound the wait to SQLite's busy timeout.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(req.Context()), 3*time.Second)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(req.Context()), writeTimeout)
 	defer cancel()
 	if err = r.db.Commit(ctx, events, nil); err != nil {
 		r.recordFailure(ctx, err, events)
-		unavailable(w)
-		return
+		if r.retry == nil || !transient(ctx, err) {
+			unavailable(w)
+			return
+		}
+		if err := r.retry.enqueue(events); err != nil {
+			log.Printf("collector retry enqueue failed error_type=%T", err)
+			unavailable(w)
+			return
+		}
 	}
 	r.ignored.Add(uint64(ignored))
 	respond(w, 200, struct{}{})
@@ -164,9 +175,14 @@ func (r *receiver) health(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	failures, reasons := r.failureCounts()
+	var pending, recovered, failed int64
+	if r.retry != nil {
+		pending, recovered, failed = r.retry.pending.Load(), r.retry.recovered.Load(), r.retry.failed.Load()
+	}
 	respond(w, 200, map[string]any{"collector": Version, "schema": spec.Version, "through": seq, "sources": list,
 		"since_start":           map[string]uint64{"rejected_batches": r.rejected.Load(), "ignored_fields": r.ignored.Load(), "write_failures": failures, "busy": r.busy.Load()},
-		"write_failure_reasons": reasons})
+		"write_failure_reasons": reasons,
+		"retry_queue": map[string]int64{"pending_batches":pending,"replayed_since_start":recovered,"failed_replays_since_start":failed}})
 }
 func filter(q url.Values) (store.Filter, bool) {
 	f := store.Filter{Limit: 100}

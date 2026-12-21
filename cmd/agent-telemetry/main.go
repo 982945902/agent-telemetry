@@ -43,7 +43,10 @@ GET /v1/schema lists the allowed fields. GET /v1/events pages by after and throu
 Source counters are cumulative. A gap marks a reset or rotation. Historical
 rejections remain counted after repair. Counts under since_start and
 write_failure_reasons reset on restart. Each failed write logs its reason and
-SHA-256 hashes of source + NUL + event ID to stderr for replay reconciliation.`
+SHA-256 hashes of source + NUL + event ID to stderr for replay reconciliation.
+A 200 acknowledges a journal commit or durable admission to the adjacent .retry
+file during lock contention or timeout. Queued batches appear at new sequence
+numbers after recovery. Check retry_queue.pending_batches before exporting.`
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -224,7 +227,10 @@ func serve(ctx context.Context, port int, path string, opt watch.Options) error 
 	workerCtx, cancel := context.WithCancel(ctx)
 	wait := watch.Start(workerCtx, db, opt)
 	defer func() { cancel(); wait() }()
-	srv := &http.Server{Handler: collector.Handler(db), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 6 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
+	handler, closeHandler, err := collector.DurableHandler(db, path)
+	if err != nil { return err }
+	defer closeHandler()
+	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 6 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
 	fmt.Fprintln(os.Stderr, "agent-telemetry", collector.Version, "listening on", listener.Addr())
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(listener) }()
